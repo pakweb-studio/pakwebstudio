@@ -1,0 +1,113 @@
+# PakWeb Studio admin panel (Decap CMS, free).
+# ONE-TIME: change the two lines marked  <<< CHANGE  (see SETUP-GUIDE.md)
+
+backend:
+  name: github
+  repo: pakweb-studio/pakwebstudio
+  branch: main
+  base_url: https://pakwebstudio.pages.dev       # <<< CHANGE: your live site address (no slash at the end)
+  auth_endpoint: api/auth
+
+site_url: https://pakwebstudio.pages.dev         # <<< CHANGE: same address as above
+display_url: https://pakwebstudio.pages.dev
+logo_url: /favicon.svg
+
+publish_mode: simple
+media_folder: static/uploads
+public_folder: /uploads
+locale: en
+
+collections:
+  # ---------------------------------------------------------------- Blog
+  - name: blog
+    label: Blog
+    label_singular: Blog post
+    folder: content/blog
+    create: true
+    extension: md
+    format: frontmatter
+    slug: "{{slug}}"
+    summary: "{{title}} — {{date}}"
+    sortable_fields: [date, title]
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Publish date, name: date, widget: datetime, default: "" }
+      - { label: Short description (shown on Google), name: description, widget: string, hint: "One or two sentences, about 150 characters." }
+      - { label: Picture (optional), name: image, widget: image, required: false }
+      - { label: Text, name: body, widget: markdown }
+
+  # ---------------------------------------------------------------- Guides
+  - name: guides
+    label: Guides
+    label_singular: Guide
+    folder: content/guides
+    create: true
+    extension: md
+    format: frontmatter
+    slug: "{{slug}}"
+    summary: "{{title}} — {{date}}"
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Publish date, name: date, widget: datetime, default: "" }
+      - { label: Short description, name: description, widget: string }
+      - { label: Picture (optional), name: image, widget: image, required: false }
+      - { label: Text, name: body, widget: markdown }
+
+  # ---------------------------------------------------------------- Facts
+  - name: facts
+    label: Facts
+    label_singular: Fact
+    folder: content/facts
+    create: true
+    extension: md
+    format: frontmatter
+    slug: "{{slug}}"
+    summary: "{{title}} — {{date}}"
+    fields:
+      - { label: Title, name: title, widget: string }
+      - { label: Publish date, name: date, widget: datetime, default: "" }
+      - { label: Short description, name: description, widget: string }
+      - { label: Picture (optional), name: image, widget: image, required: false }
+      - { label: Text, name: body, widget: markdown }
+
+  # ---------------------------------------------------------------- Offers
+  - name: offers
+    label: Offers
+    label_singular: Offer
+    folder: content/offers
+    create: true
+    extension: md
+    format: frontmatter
+    slug: "{{slug}}"
+    summary: "{{title}} — {{active}}"
+    fields:
+      - { label: Offer title, name: title, widget: string, hint: "Example: Eid Offer — 20% off any website" }
+      - { label: Details (one short line), name: details, widget: string, required: false }
+      - { label: "Switch ON (shows on Home and Pricing)", name: active, widget: boolean, default: true }
+      - { label: Start date, name: start, widget: datetime, date_format: "YYYY-MM-DD", time_format: false, format: "YYYY-MM-DD", required: false }
+      - { label: End date (offer disappears after this day), name: end, widget: datetime, date_format: "YYYY-MM-DD", time_format: false, format: "YYYY-MM-DD", required: false }
+      - { label: Notes (not shown), name: body, widget: markdown, required: false }
+
+  # ---------------------------------------------------------------- Settings
+  - name: settings
+    label: Settings
+    files:
+      - name: site
+        label: Site settings (number, email, prices, texts)
+        file: data/settings.json
+        format: json
+        fields:
+          - { label: Site name, name: site_name, widget: string }
+          - { label: "Site address (https://...)", name: site_url, widget: string }
+          - { label: WhatsApp number, name: whatsapp, widget: string, hint: "Write like 0300-1234567" }
+          - { label: WhatsApp Channel link, name: channel, widget: string }
+          - { label: Support email, name: email, widget: string }
+          - { label: Working hours line, name: hours, widget: string }
+          - { label: Home — main headline, name: hero_title, widget: string }
+          - { label: Home — line under headline, name: hero_sub, widget: string }
+          - { label: About text (also shown in footer), name: about_text, widget: text }
+          - { label: "Price — Business website (Rs)", name: price_business, widget: string }
+          - { label: "Price — Blog website (Rs)", name: price_blog, widget: string }
+          - { label: "Price — Tools website (Rs)", name: price_tools, widget: string }
+          - { label: "Price — Online store (Rs)", name: price_store, widget: string }
+          - { label: "Domain renewal from 2nd year (Rs per year)", name: renewal, widget: string }

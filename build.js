@@ -1,0 +1,325 @@
+/* PakWeb Studio — static site generator.
+   No dependencies. Cloudflare Pages runs this automatically:
+   Build command: node build.js     Output directory: dist
+   Reads data/settings.json and the markdown files in content/ (edited through /admin) and writes dist/. */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const ROOT = __dirname;
+const OUT = path.join(ROOT, 'dist');
+
+/* ---------- helpers ---------- */
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function rmrf(p) { if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true }); }
+function copyDir(from, to) {
+  if (!fs.existsSync(from)) return;
+  fs.mkdirSync(to, { recursive: true });
+  for (const f of fs.readdirSync(from, { withFileTypes: true })) {
+    const a = path.join(from, f.name), b = path.join(to, f.name);
+    f.isDirectory() ? copyDir(a, b) : fs.copyFileSync(a, b);
+  }
+}
+function parseFront(src) {
+  const m = src.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
+  if (!m) return { data: {}, body: src };
+  const data = {};
+  m[1].split(/\r?\n/).forEach((line) => {
+    const k = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
+    if (!k) return;
+    let v = k[2].trim();
+    if (/^".*"$/.test(v)) v = v.slice(1, -1).replace(/\\"/g, '"').replace(/\\n/g, '\n');
+    else if (/^'.*'$/.test(v)) v = v.slice(1, -1).replace(/''/g, "'");
+    else if (v === 'true') v = true;
+    else if (v === 'false') v = false;
+    data[k[1]] = v;
+  });
+  return { data, body: m[2] };
+}
+function inline(s) {
+  return s
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '<img src="$2" alt="$1" loading="lazy">')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => '<a href="' + u + '"' + (/^https?:/.test(u) ? ' rel="noopener"' : '') + '>' + t + '</a>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+function md(src) {
+  const lines = src.replace(/\r/g, '').split('\n');
+  const out = []; let i = 0;
+  const isBlock = (l) => /^(#{1,4}\s|[-*]\s|\d+\.\s|>\s?|\|)/.test(l) || /^---+$/.test(l.trim());
+  while (i < lines.length) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    let m;
+    if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { const n = Math.max(2, m[1].length); out.push('<h' + n + '>' + inline(m[2]) + '</h' + n + '>'); i++; continue; }
+    if (/^---+$/.test(l.trim())) { out.push('<hr>'); i++; continue; }
+    if (/^\|/.test(l) && /^\|?\s*:?-{2,}/.test(lines[i + 1] || '')) {
+      const cells = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      const head = cells(l); i += 2; const rows = [];
+      while (i < lines.length && /^\|/.test(lines[i])) { rows.push(cells(lines[i])); i++; }
+      out.push('<div class="tbl"><table><thead><tr>' + head.map((c) => '<th>' + inline(c) + '</th>').join('') + '</tr></thead><tbody>' + rows.map((r) => '<tr>' + r.map((c) => '<td>' + inline(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>');
+      continue;
+    }
+    if (/^[-*]\s/.test(l)) { const it = []; while (i < lines.length && /^[-*]\s/.test(lines[i])) { it.push('<li>' + inline(lines[i].replace(/^[-*]\s+/, '')) + '</li>'); i++; } out.push('<ul>' + it.join('') + '</ul>'); continue; }
+    if (/^\d+\.\s/.test(l)) { const it = []; while (i < lines.length && /^\d+\.\s/.test(lines[i])) { it.push('<li>' + inline(lines[i].replace(/^\d+\.\s+/, '')) + '</li>'); i++; } out.push('<ol>' + it.join('') + '</ol>'); continue; }
+    if (/^>\s?/.test(l)) { const q = []; while (i < lines.length && /^>\s?/.test(lines[i])) { q.push(lines[i].replace(/^>\s?/, '')); i++; } out.push('<blockquote>' + inline(q.join(' ')) + '</blockquote>'); continue; }
+    if (/^</.test(l.trim())) { const h = []; while (i < lines.length && lines[i].trim()) { h.push(lines[i]); i++; } out.push(h.join('\n')); continue; }
+    const p = []; while (i < lines.length && lines[i].trim() && !isBlock(lines[i])) { p.push(lines[i]); i++; }
+    out.push('<p>' + inline(p.join(' ')) + '</p>');
+  }
+  return out.join('\n');
+}
+function loadCollection(dir) {
+  const d = path.join(ROOT, 'content', dir);
+  if (!fs.existsSync(d)) return [];
+  return fs.readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => {
+    const { data, body } = parseFront(fs.readFileSync(path.join(d, f), 'utf8'));
+    const slug = (data.slug && String(data.slug)) || f.replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-/, '');
+    const dt = data.date ? new Date(data.date) : new Date();
+    return Object.assign({}, data, { slug, body, date: isNaN(dt) ? new Date() : dt });
+  }).sort((a, b) => b.date - a.date);
+}
+const fmtDate = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const iso = (d) => d.toISOString().slice(0, 10);
+const readMins = (html) => Math.max(2, Math.round(html.replace(/<[^>]+>/g, ' ').split(/\s+/).filter(Boolean).length / 200));
+
+/* ---------- settings ---------- */
+const S = JSON.parse(read('data/settings.json'));
+const SITE = String(S.site_url || '').replace(/\/+$/, '');
+let digits = String(S.whatsapp || '').replace(/\D/g, '');
+if (digits.startsWith('00')) digits = digits.slice(2); else if (digits.startsWith('0')) digits = '92' + digits.slice(1);
+const WA = (msg) => 'https://wa.me/' + digits + '?text=' + encodeURIComponent(msg);
+const WA_BASE = WA('Assalam-o-Alaikum! I want a website from PakWeb Studio.');
+const tokens = Object.assign({}, S, { wa_link: WA_BASE, wa_digits: digits, year: String(new Date().getUTCFullYear()) });
+const fill = (html) => html.replace(/\{\{(\w+)\}\}/g, (m, k) => (k in tokens ? esc2(tokens[k]) : m));
+function esc2(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+/* ---------- design pieces ---------- */
+const LOGO = '<svg class="logo-mark" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="lg" x1="6" y1="4" x2="42" y2="44" gradientUnits="userSpaceOnUse"><stop stop-color="#1ec26a"/><stop offset="1" stop-color="#0b7a3b"/></linearGradient></defs><path d="M24 2.5 43 13.5v21L24 45.5 5 34.5v-21z" fill="url(#lg)"/><circle cx="24" cy="24" r="9" fill="none" stroke="#fff" stroke-width="2"/><ellipse cx="24" cy="24" rx="4" ry="9" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M15 24h18" stroke="#fff" stroke-width="1.6"/><path d="m11.5 19-4 5 4 5M36.5 19l4 5-4 5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const IC = (p) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>';
+const ICONS = {
+  biz: IC('<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/>'),
+  store: IC('<path d="M4 9 5.5 4h13L20 9M4 9v11h16V9M4 9h16"/><path d="M9 20v-6h6v6"/>'),
+  blog: IC('<path d="M5 4h14v16H5z"/><path d="M8 9h8M8 13h8M8 17h5"/>'),
+  tools: IC('<path d="m14.5 6.5 3-3 3 3-3 3M3 21l9.5-9.5M13 7l4 4"/><path d="M8 3 6 5l2 2-3 3-2-2"/>'),
+  school: IC('<path d="m2 9 10-5 10 5-10 5z"/><path d="M6 11.5V16c0 1.5 3 3 6 3s6-1.5 6-3v-4.5M22 9v6"/>'),
+  person: IC('<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'),
+  check: IC('<path d="m5 12.5 4.5 4.5L19 7.5"/>'),
+  wa: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.9L2 22l5.2-1.4A9.9 9.9 0 1 0 12.04 2Zm0 18.1a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3a8.2 8.2 0 1 1 7 3.9Zm4.5-6.1c-.2-.1-1.500-.7-1.700-.8s-.4-.1-.6.1-.6.8-.8 1-.3.2-.5.1a6.700 6.700 0 0 1-3.300-2.900c-.2-.4.2-.4.700-1.300a.5.500 0 0 0 0-.5c-.1-.1-.6-1.400-.8-1.900s-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.200 5.200 5.200 0 0 0 1.100 2.800 11.900 11.900 0 0 0 4.600 4.100c1.700.7 2.400.8 3.200.7a2.700 2.700 0 0 0 1.800-1.300 2.200 2.200 0 0 0 .2-1.300c-.1-.1-.2-.1-.5-.3Z"/></svg>',
+  chan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1Z"/><path d="M15 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>',
+};
+
+const NAV = [['/', 'Home'], ['/services/', 'Services'], ['/pricing/', 'Pricing'], ['/samples/', 'Samples'], ['/order/', 'How to Order'], ['/blog/', 'Blog'], ['/faq/', 'FAQ'], ['/contact/', 'Contact']];
+
+/* ---------- offers (Offers collection) ---------- */
+const today = new Date(); today.setUTCHours(0, 0, 0, 0);
+const offers = loadCollection('offers').filter((o) => {
+  if (o.active !== true) return false;
+  if (o.end) { const e = new Date(o.end); if (!isNaN(e) && e < today) return false; }
+  return true;
+});
+function offerHtml(o, big) {
+  const msg = 'Assalam-o-Alaikum! I want this offer from PakWeb Studio: ' + o.title;
+  return '<div class="offer' + (big ? ' offer-big' : '') + '" data-start="' + esc(o.start || '') + '" data-end="' + esc(o.end || '') + '"><div><span class="offer-tag">Offer</span> <strong>' + esc(o.title) + '</strong>' + (o.details ? '<span class="offer-d"> — ' + esc(o.details) + '</span>' : '') + (o.end ? '<small> Valid till ' + esc(fmtDate(new Date(o.end))) + '.</small>' : '') + '</div><a class="btn btn-sm" href="' + WA(msg) + '" rel="noopener">Claim on WhatsApp</a></div>';
+}
+
+/* ---------- layout ---------- */
+const pages = [];
+function layout(o) {
+  const url = SITE + o.path;
+  const title = o.title;
+  const img = SITE + '/og.png';
+  const ld = (o.ld || []).map((x) => '<script type="application/ld+json">' + JSON.stringify(x) + '</script>').join('');
+  const nav = NAV.map(([h, t]) => '<a href="' + h + '"' + (o.path === h || (h !== '/' && o.path.startsWith(h)) ? ' aria-current="page"' : '') + '>' + t + '</a>').join('');
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    + '<title>' + esc(title) + '</title><meta name="description" content="' + esc(o.desc) + '">'
+    + '<link rel="canonical" href="' + url + '"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#12a150">'
+    + '<meta property="og:type" content="' + (o.og || 'website') + '"><meta property="og:site_name" content="{{site_name}}"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(o.desc) + '"><meta property="og:url" content="' + url + '"><meta property="og:image" content="' + img + '">'
+    + '<meta name="twitter:card" content="summary_large_image">' + (o.noindex ? '<meta name="robots" content="noindex">' : '')
+    + '<link rel="stylesheet" href="/style.css">' + ld + '</head><body>'
+    + '<a class="skip" href="#main">Skip to content</a>'
+    + '<div class="strip"><a href="{{channel}}" rel="noopener">' + ICONS.chan + '<span>Join our WhatsApp Channel for website tips and offers</span><b>Join →</b></a></div>'
+    + '<header class="hdr"><div class="wrap hdr-in"><a class="brand" href="/" aria-label="{{site_name}} home">' + LOGO + '<span>PakWeb <b>Studio</b></span></a>'
+    + '<button class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>'
+    + '<nav class="nav" id="nav" aria-label="Main">' + nav + '<a class="nav-chan" href="{{channel}}" rel="noopener">' + ICONS.chan + 'Join our WhatsApp Channel</a></nav>'
+    + '<a class="btn btn-sm hdr-cta" href="{{wa_link}}" rel="noopener">' + ICONS.wa + 'Order on WhatsApp</a></div></header>'
+    + '<main id="main">' + o.body + '</main>'
+    + '<footer class="ftr"><div class="wrap"><div class="ftr-grid"><div><a class="brand" href="/">' + LOGO + '<span>PakWeb <b>Studio</b></span></a><p class="ftr-about">{{about_text}}</p></div>'
+    + '<div><h4>Pages</h4><a href="/services/">Services</a><a href="/pricing/">Pricing</a><a href="/samples/">Samples</a><a href="/order/">How to Order</a><a href="/faq/">FAQ</a></div>'
+    + '<div><h4>Learn</h4><a href="/blog/">Blog</a><a href="/guides/">Guides</a><a href="/facts/">Facts</a><a href="/privacy/">Privacy Policy</a><a href="/terms/">Terms</a></div>'
+    + '<div><h4>Contact</h4><a href="{{wa_link}}" rel="noopener">WhatsApp: {{whatsapp}}</a><a href="mailto:{{email}}">{{email}}</a><a class="chan-link" href="{{channel}}" rel="noopener">' + ICONS.chan + 'Join our WhatsApp Channel</a></div></div>'
+    + '<div class="ftr-bot"><span>© {{year}} {{site_name}}. All rights reserved.</span><span>Made in Pakistan 🇵🇰</span></div></div></footer>'
+    + '<a class="wa-float" href="{{wa_link}}" rel="noopener" aria-label="Chat on WhatsApp">' + ICONS.wa + '</a>'
+    + '<script src="/app.js" defer></script></body></html>';
+  const full = fill(html);
+  const file = o.path === '/' ? 'index.html' : o.path.replace(/^\/|\/$/g, '') + '/index.html';
+  const dest = path.join(OUT, file);
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(dest, full);
+  if (!o.noindex) pages.push({ path: o.path, date: o.date || iso(new Date()), pri: o.pri || '0.7' });
+}
+const crumbs = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map((it, i) => ({ '@type': 'ListItem', position: i + 1, name: it[0], item: SITE + it[1] })) });
+const cta = (msg, label) => '<a class="btn" href="' + WA(msg) + '" rel="noopener">' + ICONS.wa + (label || 'Order on WhatsApp') + '</a>';
+const chanBtn = '<a class="btn btn-o" href="{{channel}}" rel="noopener">' + ICONS.chan + 'Join our WhatsApp Channel</a>';
+const head = (t, s, extra) => '<section class="page-head"><div class="wrap"><h1>' + t + '</h1>' + (s ? '<p class="lead">' + s + '</p>' : '') + (extra || '') + '</div></section>';
+
+const PACKS = [
+  { id: 'business', icon: 'biz', name: 'Simple Business / Portfolio Website', price: '{{price_business}}', desc: 'A clean website for a shop, company, freelancer or personal portfolio.', items: ['Up to 5 pages (Home, About, Services, Gallery, Contact)', 'WhatsApp and call buttons', 'Google map and contact section', 'Mobile-friendly and fast'] },
+  { id: 'blog', icon: 'blog', name: 'Blog / News Website', price: '{{price_blog}}', desc: 'A website where you publish articles, news or updates.', items: ['Blog home, article pages and categories', 'Easy posting from your phone', 'Search-friendly page structure', 'Share buttons and related posts'] },
+  { id: 'tools', icon: 'tools', name: 'Tools Website (like ZipTools)', price: '{{price_tools}}', desc: 'A website full of useful online tools, such as converters and calculators.', items: ['Choice of working tools made for your idea', 'One page per tool for Google ranking', 'Runs on any phone, no app needed', 'Ready for Google AdSense later'] },
+  { id: 'store', icon: 'store', name: 'Online Store (E-commerce)', price: '{{price_store}}', desc: 'A store where customers browse products and order, with the order coming to your WhatsApp.', items: ['Product pages with photos and prices', 'Cart and order-on-WhatsApp checkout', 'Categories and search', 'Easy product updates'] },
+];
+const packCard = (p, withBtn) => '<article class="pack" id="' + p.id + '"><div class="pack-ic">' + ICONS[p.icon] + '</div><h3>' + p.name + '</h3><p class="pack-d">' + p.desc + '</p><div class="price"><small>from</small> Rs <b>' + p.price + '</b></div><div class="incl">Domain included (first year)</div><ul class="ticks">' + p.items.map((i) => '<li>' + ICONS.check + i + '</li>').join('') + '</ul>' + (withBtn ? cta('Assalam-o-Alaikum! I want to order the "' + p.name + '" package from PakWeb Studio.', 'Order this package') : '') + '</article>';
+
+/* ---------- page: Home ---------- */
+function home() {
+  const cards = [['biz', 'Business Website', 'Show your shop or company professionally online.', '/services/#business'], ['store', 'Online Store', 'Sell products and get orders on WhatsApp.', '/services/#store'], ['blog', 'Blog / News Site', 'Publish articles and grow with Google.', '/services/#blog'], ['tools', 'Tools Website', 'Useful online tools that bring visitors.', '/services/#tools'], ['school', 'School Website', 'Admissions, notices and contact in one place.', '/services/#business'], ['person', 'Portfolio / Personal Site', 'Your work and CV, always online.', '/services/#business']];
+  const why = [['Live sample before you pay', 'See your website working online first. Pay the second half only when you are happy.'], ['Fixed price, told in advance', 'No hidden charges. The final price is agreed before work starts.'], ['50% advance, 50% on delivery', 'A fair, simple payment plan for both sides.'], ['Full support on WhatsApp', 'Talk to the person who builds your site, in Urdu or English.']];
+  const body = (offers.length ? '<div class="offers" id="offers">' + offers.map((o) => offerHtml(o)).join('') + '</div>' : '')
+    + '<section class="hero"><div class="wrap hero-in"><div><span class="eyebrow">آپ کی اپنی ویب سائٹ · Made to order</span><h1>{{hero_title}}</h1><p class="lead">{{hero_sub}}</p><div class="btn-row"><a class="btn" href="/pricing/">See Prices</a><a class="btn btn-wa" href="{{wa_link}}" rel="noopener">' + ICONS.wa + 'Order on WhatsApp</a></div><p class="hero-note">Domain included in the first year · Free fast hosting · 50% advance only</p></div>'
+    + '<div class="mock" aria-hidden="true"><div class="mock-bar"><i></i><i></i><i></i><span>yourbusiness.com</span></div><div class="mock-body"><div class="m-h"></div><div class="m-p"></div><div class="m-p s"></div><div class="m-grid"><div></div><div></div><div></div></div><div class="m-btn"></div></div></div></div></section>'
+    + '<section class="sample-band"><div class="wrap"><span>See our live work: <strong>ZipTools — 46 free online tools</strong></span><a class="btn btn-sm btn-o" href="https://ziptools-6in.pages.dev/" rel="noopener">Visit live site</a></div></section>'
+    + '<section class="sec"><div class="wrap"><h2>What we build</h2><p class="sub">Every website is mobile-friendly, fast and ready for Google.</p><div class="grid3">' + cards.map((c) => '<a class="svc" href="' + c[3] + '"><span class="svc-ic">' + ICONS[c[0]] + '</span><h3>' + c[1] + '</h3><p>' + c[2] + '</p></a>').join('') + '</div></div></section>'
+    + '<section class="sec alt"><div class="wrap"><h2>Why choose PakWeb Studio</h2><div class="grid4">' + why.map((w) => '<div class="why"><span class="why-ic">' + ICONS.check + '</span><h3>' + w[0] + '</h3><p>' + w[1] + '</p></div>').join('') + '</div></div></section>'
+    + '<section class="sec"><div class="wrap"><h2>How it works</h2><p class="sub">Three simple steps. Full details on the <a href="/order/">How to Order</a> page.</p><ol class="steps">' + stepsHtml() + '</ol><div class="center">' + cta('Assalam-o-Alaikum! I want a website from PakWeb Studio.', 'Start on WhatsApp') + '</div></div></section>'
+    + '<section class="sec alt"><div class="wrap"><h2>From the blog</h2><p class="sub">Simple guides for business owners in Pakistan.</p><div class="posts">' + blog.slice(0, 3).map(postCard('/blog/')).join('') + '</div><div class="center"><a class="btn btn-o" href="/blog/">All articles</a></div></div></section>';
+  layout({
+    path: '/', pri: '1.0', title: 'PakWeb Studio — Professional Website Banwayein | Websites for Pakistan Businesses',
+    desc: 'PakWeb Studio makes business websites, online stores, blogs and tool websites in Pakistan. Domain included for the first year, fixed prices, order on WhatsApp.',
+    body,
+    ld: [{ '@context': 'https://schema.org', '@type': 'ProfessionalService', name: S.site_name, url: SITE + '/', description: S.hero_sub, areaServed: 'PK', email: S.email, telephone: S.whatsapp, priceRange: 'Rs ' + S.price_business + ' – Rs ' + S.price_store + '+', sameAs: [S.channel] }],
+  });
+}
+function stepsHtml() {
+  return [['Message us on WhatsApp', 'Tell us what type of website you need.'], ['Pay 50% advance', 'When the details are final, you pay half and the work starts.'], ['See it live, pay the rest', 'We show your finished website live. You pay the remaining 50% after that.']].map((s, i) => '<li><span class="num">' + (i + 1) + '</span><div><h3>' + s[0] + '</h3><p>' + s[1] + '</p></div></li>').join('');
+}
+
+/* ---------- post cards / content collections ---------- */
+const blog = loadCollection('blog');
+const guides = loadCollection('guides');
+const facts = loadCollection('facts');
+const postCard = (base) => (p) => '<a class="post" href="' + base + p.slug + '/">' + (p.image ? '<img src="' + esc(p.image) + '" alt="" loading="lazy">' : '') + '<small>' + fmtDate(p.date) + '</small><h3>' + esc(p.title) + '</h3><p>' + esc(p.description || '') + '</p><em>Read more →</em></a>';
+
+function collectionPages(list, base, label, singular) {
+  layout({
+    path: base, title: label + ' — ' + S.site_name, pri: '0.8',
+    desc: label === 'Blog' ? 'Simple, helpful articles about websites, domains, hosting and prices for business owners in Pakistan. Website kaise banayein, website banwane ka kharcha and more.' : 'Short ' + label.toLowerCase() + ' from ' + S.site_name + ' for Pakistani business owners.',
+    body: head(label, label === 'Blog' ? 'Website kaise banayein, kharcha, domain, hosting — sab kuch asaan zabaan mein.' : 'Short and useful, updated by PakWeb Studio.', '<div class="tabs"><a href="/blog/"' + (label === 'Blog' ? ' class="on"' : '') + '>Blog</a><a href="/guides/"' + (label === 'Guides' ? ' class="on"' : '') + '>Guides</a><a href="/facts/"' + (label === 'Facts' ? ' class="on"' : '') + '>Facts</a></div>')
+      + '<section class="sec"><div class="wrap">' + (list.length ? '<div class="posts">' + list.map(postCard(base)).join('') + '</div>' : '<p class="sub">New posts are coming soon.</p>') + '<div class="center gap">' + chanBtn + '</div></div></section>',
+    ld: [crumbs([['Home', '/'], [label, base]])],
+  });
+  list.forEach((p, n) => {
+    const html = md(p.body);
+    const url = SITE + base + p.slug + '/';
+    const others = list.filter((q) => q.slug !== p.slug);
+    const rel = others.length ? Array.from({ length: Math.min(3, others.length) }, (_, k) => others[(n + k) % others.length]) : [];
+    const art = '<article class="wrap narrow art"><nav class="crumbs"><a href="/">Home</a> › <a href="' + base + '">' + label + '</a></nav><h1>' + esc(p.title) + '</h1><div class="meta">' + fmtDate(p.date) + ' · ' + readMins(html) + ' min read · By ' + S.site_name + '</div>'
+      + (p.description ? '<p class="lead">' + esc(p.description) + '</p>' : '') + (p.image ? '<img class="hero-img" src="' + esc(p.image) + '" alt="' + esc(p.title) + '">' : '')
+      + '<div class="prose">' + html + '</div>'
+      + '<div class="cta-box"><div><strong>Want a website like this?</strong><p>See <a href="/pricing/">our prices</a> or message us now. Domain included for the first year.</p></div><div class="btn-row">' + cta('Assalam-o-Alaikum! I read your article "' + p.title + '". I want a website from PakWeb Studio.') + chanBtn + '</div></div>'
+      + (rel.length ? '<div class="more"><h2>Keep reading</h2><div class="posts">' + rel.map(postCard(base)).join('') + '</div></div>' : '') + '</article>';
+    layout({
+      path: base + p.slug + '/', title: p.title + ' | ' + S.site_name, desc: p.description || p.title, og: 'article', body: art, date: iso(p.date),
+      ld: [{ '@context': 'https://schema.org', '@type': 'Article', headline: p.title, description: p.description || '', datePublished: iso(p.date), dateModified: iso(p.date), mainEntityOfPage: url, image: p.image ? SITE + p.image : SITE + '/og.png', author: { '@type': 'Organization', name: S.site_name }, publisher: { '@type': 'Organization', name: S.site_name, url: SITE + '/' } }, crumbs([['Home', '/'], [label, base], [p.title, base + p.slug + '/']])],
+    });
+  });
+}
+
+/* ---------- other pages ---------- */
+function services() {
+  const note = '<div class="note"><strong>Note:</strong> These are starting prices. Your final fixed price is told before work starts — no extra charges later. Your domain is registered in <b>YOUR name</b> and stays your property; from the second year you only pay the domain renewal (about Rs {{renewal}}/year), hosting stays free.</div>';
+  const includes = ['Mobile-friendly design', 'Fast loading', 'Basic SEO (Google-ready)', 'Contact / WhatsApp button', 'Help with domain + free Cloudflare hosting setup'];
+  const sections = PACKS.map((p) => '<section class="svc-sec" id="' + p.id + '"><div class="wrap svc-row"><div><div class="pack-ic">' + ICONS[p.icon] + '</div><h2>' + p.name + '</h2><p>' + p.desc + '</p><ul class="ticks">' + p.items.map((i) => '<li>' + ICONS.check + i + '</li>').join('') + '</ul></div><aside class="svc-price"><small>Starting from</small><div class="price">Rs <b>' + p.price + '</b></div><div class="incl">Domain included, first year</div>' + cta('Assalam-o-Alaikum! I want to order the "' + p.name + '" package from PakWeb Studio.', 'Order this package') + '</aside></div></section>').join('');
+  layout({
+    path: '/services/', title: 'Website Services — Business, Store, Blog, Tools | ' + S.site_name, pri: '0.9',
+    desc: 'Website services in Pakistan: business website, online store, blog, tools website, school and portfolio sites. Domain included for the first year. Fixed prices.',
+    body: head('Our services', 'Business sites, online stores, blogs, tool websites, school and portfolio sites. All prices include your own domain for the first year.')
+      + sections + '<section class="sec alt" id="school"><div class="wrap"><h2>School and portfolio websites</h2><p>School websites and personal portfolio / CV sites are built on the Simple Business package. Tell us what you need and we confirm the fixed price before starting.</p></div></section>'
+      + '<section class="sec"><div class="wrap"><h2>Every website includes</h2><ul class="ticks cols">' + includes.map((i) => '<li>' + ICONS.check + i + '</li>').join('') + '</ul>' + note + '<div class="center">' + cta('Assalam-o-Alaikum! I want a website from PakWeb Studio.') + '</div></div></section>',
+    ld: [crumbs([['Home', '/'], ['Services', '/services/']])],
+  });
+}
+function pricing() {
+  layout({
+    path: '/pricing/', title: 'Website Price in Pakistan — Packages from Rs ' + S.price_business + ' | ' + S.site_name, pri: '0.9',
+    desc: 'Website banwane ka kharcha: business website from Rs ' + S.price_business + ', blog Rs ' + S.price_blog + ', tools website Rs ' + S.price_tools + ', online store Rs ' + S.price_store + '. Domain included for the first year.',
+    body: head('Pricing', 'Honest starting prices. Your own domain for the first year is <b>included</b> in every package.')
+      + (offers.length ? '<section class="sec tight"><div class="wrap">' + offers.map((o) => offerHtml(o, true)).join('') + '</div></section>' : '')
+      + '<section class="sec"><div class="wrap"><div class="grid4 packs">' + PACKS.map((p) => packCard(p, true)).join('') + '</div>'
+      + '<div class="note"><strong>Important:</strong> These are starting prices. Your final fixed price is told before work starts — no extra charges later. Your domain is registered in <b>YOUR name</b> and stays your property; from the second year you only pay the domain renewal (about Rs {{renewal}}/year), hosting stays free. Payment: 50% advance, 50% after you see the live site.</div></div></section>',
+    ld: [crumbs([['Home', '/'], ['Pricing', '/pricing/']])],
+  });
+}
+function samples() {
+  layout({
+    path: '/samples/', title: 'Our Work — Live Website Samples | ' + S.site_name, desc: 'See a live website made by PakWeb Studio: ZipTools, a free online tools website with 46 tools.', pri: '0.6',
+    body: head('Samples', 'Look at real, live work before you order.')
+      + '<section class="sec"><div class="wrap"><div class="grid3"><article class="sample"><div class="shot"><div class="shot-bar"><i></i><i></i><i></i></div><div class="shot-body"><strong>ZipTools</strong><span>46 free online tools</span><div class="chips"><b>PDF</b><b>Image</b><b>Video</b><b>Money</b><b>Text</b></div></div></div><h3>ZipTools</h3><p>A tools website with 46 free online tools, per-tool pages for Google, a blog and a mobile-first design.</p><a class="btn btn-sm" href="https://ziptools-6in.pages.dev/" rel="noopener">Visit live site</a></article>'
+      + '<article class="sample empty"><div class="slot">Your website can be here</div><h3>Your website</h3><p>Order today and your project can be the next sample.</p>' + cta('Assalam-o-Alaikum! I want a website from PakWeb Studio.', 'Order yours') + '</article>'
+      + '<article class="sample empty"><div class="slot">Your website can be here</div><h3>Your website</h3><p>Shop, school, company or portfolio — we build it.</p>' + cta('Assalam-o-Alaikum! I want a website from PakWeb Studio.', 'Order yours') + '</article></div></div></section>',
+    ld: [crumbs([['Home', '/'], ['Samples', '/samples/']])],
+  });
+}
+function order() {
+  layout({
+    path: '/order/', title: 'How to Order a Website — 3 Simple Steps | ' + S.site_name, pri: '0.8',
+    desc: 'How to order a website from PakWeb Studio: message on WhatsApp, pay 50% advance, see your site live, then pay the remaining 50%.',
+    body: head('How to order', 'Three simple steps. No hidden charges.')
+      + '<section class="sec"><div class="wrap narrow"><ol class="steps big">' + [['Message on WhatsApp', 'Tell us what type of website you need.'], ['Pay 50% advance', 'When the details are final, pay 50% advance — work starts.'], ['See it live, pay the rest', 'The website is shown live when ready. Pay the remaining 50% after that.']].map((s, i) => '<li><span class="num">' + (i + 1) + '</span><div><h3>' + s[0] + '</h3><p>' + s[1] + '</p></div></li>').join('') + '</ol>'
+      + '<div class="note warn"><strong>Payment:</strong> Payment via bank transfer / SadaPay — details are shared on WhatsApp at order time. Never pay anyone using our name on any other number.</div>'
+      + '<div class="center">' + cta('Assalam-o-Alaikum! I want a website from PakWeb Studio.', 'Start on WhatsApp') + '</div></div></section>',
+    ld: [crumbs([['Home', '/'], ['How to Order', '/order/']])],
+  });
+}
+const FAQ = [
+  ['How long does a website take?', 'A simple site takes 3–5 days. A store or tools site takes 7–14 days. The exact time is confirmed when you order.'],
+  ['Is the domain included?', 'Yes. Your own domain for the first year is included in the price, and it is registered in YOUR name so it stays your property. Hosting on Cloudflare Pages is free. From the second year you only pay the domain renewal, about Rs {{renewal}}/year. A proper domain also matters because without your own domain your site cannot run Google AdSense ads later.'],
+  ['Do I pay the full amount first?', 'No. You pay 50% advance, and the other 50% after you see the live site.'],
+  ['Can you update my site later?', 'Yes. Small updates and bigger changes are both available. The price is told in advance.'],
+  ['In which language will my website be?', 'English, Urdu, or both — your choice.'],
+];
+function faq() {
+  layout({
+    path: '/faq/', title: 'Website FAQ — Cost, Domain, Time, Payment | ' + S.site_name, pri: '0.6',
+    desc: 'Answers to common questions: how long a website takes, whether the domain is included, advance payment, updates and language.',
+    body: head('Frequently asked questions', 'Short, honest answers.') + '<section class="sec"><div class="wrap narrow faq">' + FAQ.map((f) => '<details><summary>' + f[0] + '</summary><p>' + f[1] + '</p></details>').join('') + '<div class="center gap">' + cta('Assalam-o-Alaikum! I have a question about a website.', 'Ask on WhatsApp') + '</div></div></section>',
+    ld: [{ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map((f) => ({ '@type': 'Question', name: f[0], acceptedAnswer: { '@type': 'Answer', text: f[1].replace(/\{\{renewal\}\}/g, S.renewal) } })) }, crumbs([['Home', '/'], ['FAQ', '/faq/']])],
+  });
+}
+function contact() {
+  layout({
+    path: '/contact/', title: 'Contact PakWeb Studio — Order on WhatsApp', pri: '0.7',
+    desc: 'Contact PakWeb Studio on WhatsApp or email to order your website. ' + S.hours,
+    body: head('Contact us', 'The fastest way is WhatsApp. {{hours}}')
+      + '<section class="sec"><div class="wrap contact"><div class="c-card"><a class="btn btn-wa big" href="{{wa_link}}" rel="noopener">' + ICONS.wa + 'Chat on WhatsApp</a><p class="c-line"><strong>WhatsApp:</strong> {{whatsapp}}</p><p class="c-line"><strong>Email:</strong> <a href="mailto:{{email}}">{{email}}</a></p><p class="c-line">{{hours}}</p><div class="gap">' + chanBtn + '</div></div>'
+      + '<form class="c-form" id="orderform" data-wa="https://wa.me/{{wa_digits}}" novalidate><h2>Send your order details</h2><p class="muted">The form opens WhatsApp with your details already written.</p>'
+      + '<label>Name<input name="name" required autocomplete="name"></label><label>Phone / WhatsApp<input name="phone" inputmode="tel" required autocomplete="tel"></label>'
+      + '<label>Website type<select name="type"><option>Simple Business / Portfolio Website</option><option>Blog / News Website</option><option>Tools Website</option><option>Online Store (E-commerce)</option><option>School Website</option><option>Not sure</option></select></label>'
+      + '<label>Message<textarea name="msg" rows="4"></textarea></label><button class="btn" type="submit">' + ICONS.wa + 'Send on WhatsApp</button></form></div></section>',
+    ld: [crumbs([['Home', '/'], ['Contact', '/contact/']])],
+  });
+}
+function legal(slug, title, desc, inner) {
+  layout({ path: '/' + slug + '/', title: title + ' | ' + S.site_name, desc, pri: '0.3', body: head(title, '') + '<section class="sec"><div class="wrap narrow prose">' + inner + '</div></section>', ld: [crumbs([['Home', '/'], [title, '/' + slug + '/']])] });
+}
+function legalPages() {
+  legal('privacy', 'Privacy Policy', 'How PakWeb Studio handles your information.',
+    '<p>Last updated: ' + fmtDate(new Date()) + '</p><h2>What we collect</h2><p>This website has no sign-up and no accounts. When you contact us on WhatsApp or email, we receive the details you send (such as your name, phone number and what website you need). The order form on the Contact page only opens WhatsApp with your text; it does not store anything on our server.</p><h2>How we use it</h2><p>We use your details only to answer you, make your quote and build your website. We do not sell your information.</p><h2>Cookies and analytics</h2><p>This site does not set tracking cookies. Third-party services you open from here (WhatsApp, Cloudflare) have their own policies.</p><h2>Your domain</h2><p>If we register a domain for you, it is registered in your name.</p><h2>Contact</h2><p>Questions about this policy: <a href="mailto:{{email}}">{{email}}</a>.</p>');
+  legal('terms', 'Terms of Service', 'Order, payment, delivery and revision terms of PakWeb Studio.',
+    '<p>Last updated: ' + fmtDate(new Date()) + '</p><h2>Orders and price</h2><p>The final fixed price is agreed on WhatsApp before work starts. Prices on this website are starting prices.</p><h2>Payment</h2><p>50% advance when the details are final, and the remaining 50% after the live website is shown to you. Payment details are shared on WhatsApp at order time. Never pay anyone using our name on any other number.</p><h2>Delivery</h2><p>Delivery time depends on the website type and is confirmed when you order. Delays caused by late content or replies from the customer move the date.</p><h2>Revisions</h2><p>Reasonable corrections to the agreed work are included. New pages or new features beyond the agreement are quoted separately in advance.</p><h2>Domain and ownership</h2><p>The first-year domain is included in the package price and is registered in the customer’s name. It stays the customer’s property. From the second year the customer pays the domain renewal. Hosting on Cloudflare Pages is free.</p><h2>Refunds</h2><p>If we cannot deliver the agreed work, the advance for the undelivered part is returned. Once the final website is delivered and approved, the order is complete.</p><h2>Contact</h2><p><a href="mailto:{{email}}">{{email}}</a> or WhatsApp {{whatsapp}}.</p>');
+}
+
+/* ---------- run ---------- */
+rmrf(OUT); fs.mkdirSync(OUT, { recursive: true });
+home(); services(); pricing(); samples(); order(); faq(); contact(); legalPages();
+collectionPages(blog, '/blog/', 'Blog');
+collectionPages(guides, '/guides/', 'Guides');
+collectionPages(facts, '/facts/', 'Facts');
+copyDir(path.join(ROOT, 'static'), OUT);
+copyDir(path.join(ROOT, 'admin'), path.join(OUT, 'admin'));
+fs.writeFileSync(path.join(OUT, '404.html'), fill('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found | {{site_name}}</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/style.css"></head><body><main class="wrap narrow center" style="padding:90px 16px"><h1>Page not found</h1><p class="lead">This page does not exist.</p><p><a class="btn" href="/">Go to Home</a></p></main></body></html>'));
+fs.writeFileSync(path.join(OUT, 'robots.txt'), 'User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: ' + SITE + '/sitemap.xml\n');
+fs.writeFileSync(path.join(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + pages.map((p) => '  <url><loc>' + SITE + p.path + '</loc><lastmod>' + p.date + '</lastmod><priority>' + p.pri + '</priority></url>').join('\n') + '\n</urlset>\n');
+fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n\n/style.css\n  Cache-Control: public, max-age=3600\n/app.js\n  Cache-Control: public, max-age=3600\n/admin/*\n  X-Robots-Tag: noindex\n');
+console.log('PakWeb Studio built: ' + pages.length + ' pages (' + blog.length + ' blog, ' + guides.length + ' guides, ' + facts.length + ' facts, ' + offers.length + ' active offers)');
