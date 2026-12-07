@@ -228,3 +228,8 @@ p{margin:0 0 1em}
 @media(max-width:520px){.strip span{font-size:.8rem}}
 .offer>div:first-child{flex:1 1 420px}
 .strip b{white-space:nowrap}
+
+/* Homepage video section (added 2026-12-07) */
+.video-wrap{max-width:880px;margin:22px auto 0;border-radius:16px;overflow:hidden;box-shadow:0 12px 34px rgba(6,46,32,.20);background:#000}
+.video-wrap video{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.video-cap{max-width:880px;margin:14px auto 0;text-align:center;color:#456;font-size:.95rem}
