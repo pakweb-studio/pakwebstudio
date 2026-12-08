@@ -132,7 +132,7 @@ function layout(o) {
   const img = SITE + '/og.png';
   const ld = (o.ld || []).map((x) => '<script type="application/ld+json">' + JSON.stringify(x) + '</script>').join('');
   const nav = NAV.map(([h, t]) => '<a href="' + h + '"' + (o.path === h || (h !== '/' && o.path.startsWith(h)) ? ' aria-current="page"' : '') + '>' + t + '</a>').join('');
-  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="google-site-verification" content="aN85jF856H3LJnb4HxjMnkh8Og-Mqv5ECd1m7Z1QiVU"><meta name="viewport" content="width=device-width,initial-scale=1">'
     + '<title>' + esc(title) + '</title><meta name="description" content="' + esc(o.desc) + '">'
     + '<link rel="canonical" href="' + url + '"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#12a150">'
     + '<meta property="og:type" content="' + (o.og || 'website') + '"><meta property="og:site_name" content="{{site_name}}"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(o.desc) + '"><meta property="og:url" content="' + url + '"><meta property="og:image" content="' + img + '">'
