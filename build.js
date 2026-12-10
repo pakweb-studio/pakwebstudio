@@ -1,7 +1,8 @@
 /* PakWeb Studio — static site generator.
    No dependencies. Cloudflare Pages runs this automatically:
    Build command: node build.js     Output directory: dist
-   Reads data/settings.json and the markdown files in content/ (edited through /admin) and writes dist/. */
+   Reads data/settings.json and the markdown files in content/ (edited through /admin) and writes dist/.
+   Homepage videos: promo, How a Website Works, How to Order (added 2026-12-10). */
 'use strict';
 const fs = require('fs');
 const path = require('path');
