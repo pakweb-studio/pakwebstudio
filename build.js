@@ -150,7 +150,7 @@ function layout(o) {
     + '<footer class="ftr"><div class="wrap"><div class="ftr-grid"><div><a class="brand" href="/">' + LOGO + '<span>PakWeb <b>Studio</b></span></a><p class="ftr-about">{{about_text}}</p></div>'
     + '<div><h4>Pages</h4><a href="/services/">Services</a><a href="/pricing/">Pricing</a><a href="/samples/">Samples</a><a href="/order/">How to Order</a><a href="/faq/">FAQ</a></div>'
     + '<div><h4>Learn</h4><a href="/blog/">Blog</a><a href="/guides/">Guides</a><a href="/facts/">Facts</a><a href="/privacy/">Privacy Policy</a><a href="/terms/">Terms</a></div>'
-    + '<div><h4>Contact</h4><a href="{{wa_link}}" rel="noopener">WhatsApp: {{whatsapp}}</a><a href="mailto:{{email}}">{{email}}</a><a class="chan-link" href="{{channel}}" rel="noopener">' + ICONS.chan + 'Join our WhatsApp Channel</a></div></div>'
+    + '<div><h4>Contact</h4><a href="{{wa_link}}" rel="noopener">WhatsApp: {{whatsapp}}</a><a href="mailto:{{email}}">{{email}}</a><a class="chan-link" href="{{channel}}" rel="noopener">' + ICONS.chan + 'Join our WhatsApp Channel</a><a href="{{facebook}}" target="_blank" rel="noopener">Facebook Page</a><a href="{{youtube}}" target="_blank" rel="noopener">YouTube</a></div></div>'
     + '<div class="ftr-bot"><span>© {{year}} {{site_name}}. All rights reserved.</span><span>Made in Pakistan 🇵🇰</span></div></div></footer>'
     + '<a class="wa-float" href="{{wa_link}}" rel="noopener" aria-label="Chat on WhatsApp">' + ICONS.wa + '</a>'
     + '<script src="/app.js" defer></script></body></html>';
@@ -307,7 +307,7 @@ function contact() {
     path: '/contact/', title: 'Contact PakWeb Studio — Order on WhatsApp', pri: '0.7',
     desc: 'Contact PakWeb Studio on WhatsApp or email to order your website. ' + S.hours,
     body: head('Contact us', 'The fastest way is WhatsApp. {{hours}}')
-      + '<section class="sec"><div class="wrap contact"><div class="c-card"><a class="btn btn-wa big" href="{{wa_link}}" rel="noopener">' + ICONS.wa + 'Chat on WhatsApp</a><p class="c-line"><strong>WhatsApp:</strong> {{whatsapp}}</p><p class="c-line"><strong>Email:</strong> <a href="mailto:{{email}}">{{email}}</a></p><p class="c-line">{{hours}}</p><div class="gap">' + chanBtn + '</div></div>'
+      + '<section class="sec"><div class="wrap contact"><div class="c-card"><a class="btn btn-wa big" href="{{wa_link}}" rel="noopener">' + ICONS.wa + 'Chat on WhatsApp</a><p class="c-line"><strong>WhatsApp:</strong> {{whatsapp}}</p><p class="c-line"><strong>Email:</strong> <a href="mailto:{{email}}">{{email}}</a></p><p class="c-line">{{hours}}</p><div class="gap">' + chanBtn + '</div><div class="gap"><a class="btn big" href="{{facebook}}" target="_blank" rel="noopener">Facebook Page</a></div><div class="gap"><a class="btn big" href="{{youtube}}" target="_blank" rel="noopener">YouTube @PakWebStudio</a></div></div>'
       + '<form class="c-form" id="orderform" data-wa="https://wa.me/{{wa_digits}}" novalidate><h2>Send your order details</h2><p class="muted">The form opens WhatsApp with your details already written.</p>'
       + '<label>Name<input name="name" required autocomplete="name"></label><label>Phone / WhatsApp<input name="phone" inputmode="tel" required autocomplete="tel"></label>'
       + '<label>Website type<select name="type"><option>Simple Business / Portfolio Website</option><option>Blog / News Website</option><option>Tools Website</option><option>Online Store (E-commerce)</option><option>School Website</option><option>Not sure</option></select></label>'
