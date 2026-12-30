@@ -123,7 +123,7 @@ const offers = loadCollection('offers').filter((o) => {
 });
 function offerHtml(o, big) {
   const msg = 'Assalam-o-Alaikum! I want this offer from PakWeb Studio: ' + o.title;
-  return '<div class="offer' + (big ? ' offer-big' : '') + '" data-start="' + esc(o.start || '') + '" data-end="' + esc(o.end || '') + '"><div><span class="offer-tag">Offer</span> <strong>' + esc(o.title) + '</strong>' + (o.details ? '<span class="offer-d"> — ' + esc(o.details) + '</span>' : '') + (o.end ? '<small> Valid till ' + esc(fmtDate(new Date(o.end))) + '.</small>' : '') + '</div><a class="btn btn-sm" href="' + WA(msg) + '" rel="noopener">Claim on WhatsApp</a></div>';
+  return '<div class="offer' + (big ? ' offer-big' : '') + '" data-start="' + esc(o.start || '') + '" data-end="' + esc(o.end || '') + '"><div><span class="offer-tag">Offer</span> <strong>' + esc(o.title) + '</strong>' + (o.details ? '<span class="offer-d"> — ' + esc(o.details) + '</span>' : '') + (o.end ? '<small> Valid till ' + esc(fmtDate(new Date(o.end))) + '.</small>' : '') + '</div><a class="btn btn-sm" href="' + WA(msg) + '" rel="noopener">Order Now</a></div>';
 }
 
 /* ---------- layout ---------- */
