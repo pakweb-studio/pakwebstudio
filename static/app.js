@@ -18,7 +18,7 @@
   var wrap = document.getElementById('offers');
   if (wrap && !Array.prototype.some.call(wrap.children, function (c) { return c.style.display !== 'none'; })) wrap.style.display = 'none';
 
-  /* Order form -> opens WhatsApp with the details */
+  /* Live offer countdown */ document.querySelectorAll('.offer-countdown').forEach(function (el) { var end = Date.parse(el.getAttribute('data-countdown-end') || ''); if (isNaN(end)) { el.style.display = 'none'; return; } function pad(n) { return (n < 10 ? '0' : '') + n; } function tick() { var diff = Math.max(0, end - Date.now()); el.querySelector('[data-cd="d"]').textContent = pad(Math.floor(diff / 86400000)); el.querySelector('[data-cd="h"]').textContent = pad(Math.floor(diff / 3600000) % 24); el.querySelector('[data-cd="m"]').textContent = pad(Math.floor(diff / 60000) % 60); el.querySelector('[data-cd="s"]').textContent = pad(Math.floor(diff / 1000) % 60); } tick(); setInterval(tick, 1000); }); /* Order form -> opens WhatsApp with the details */
   var f = document.getElementById('orderform');
   if (f) {
     f.addEventListener('submit', function (ev) {
