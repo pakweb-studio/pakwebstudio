@@ -78,7 +78,7 @@ function loadCollection(dir) {
     const { data, body } = parseFront(fs.readFileSync(path.join(d, f), 'utf8'));
     const slug = (data.slug && String(data.slug)) || f.replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-/, '');
     const dt = data.date ? new Date(data.date) : new Date();
-    return Object.assign({}, data, { slug, body, top, date: isNaN(dt) ? new Date() : dt });
+    return Object.assign({}, data, { slug, body, date: isNaN(dt) ? new Date() : dt });
   }).sort((a, b) => b.date - a.date);
 }
 const fmtDate = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -123,7 +123,7 @@ const offers = loadCollection('offers').filter((o) => {
 });
 function offerHtml(o, big) {
   const msg = 'Assalam-o-Alaikum! I want this offer from PakWeb Studio: ' + o.title;
-  return '<div class="offer' + (big ? ' offer-big' : '') + '" data-start="' + esc(o.start || '') + '" data-end="' + esc(o.end || '') + '"><div><span class="offer-tag">' + esc(o.name || 'Offer') + '</span> <strong>' + esc(o.title) + '</strong>' + (o.details ? '<span class="offer-d"> — ' + esc(o.details) + '</span>' : '') + (o.end ? '<small> Valid till ' + esc(fmtDate(new Date(o.end))) + '.</small>' : '') + '</div><a class="btn btn-sm" href="' + WA(msg) + '" rel="noopener">Order Now</a></div>';
+  return '<div class="offer' + (big ? ' offer-big' : '') + '" data-start="' + esc(o.start || '') + '" data-end="' + esc(o.end || '') + '"><div><span class="offer-tag">' + esc(o.name || 'Offer') + '</span> <strong>' + esc(o.title) + '</strong>' + (o.details ? '<span class="offer-d"> — ' + esc(o.details) + '</span>' : '') + (o.end ? '<small> Valid till ' + esc(fmtDate(new Date(o.end))) + '.</small>' : '') + '</div><div class="offer-countdown" data-countdown-end="' + esc(o.countdown_end || '') + '" aria-label="Offer countdown"><span class="cd-label">Ends in</span><span class="cd-box"><b data-cd="d">--</b><small>Days</small></span><span class="cd-box"><b data-cd="h">--</b><small>Hrs</small></span><span class="cd-box"><b data-cd="m">--</b><small>Min</small></span><span class="cd-box"><b data-cd="s">--</b><small>Sec</small></span></div><a class="btn offer-btn" href="' + WA(msg) + '" rel="noopener">Order Now</a></div>';
 }
 
 /* ---------- layout ---------- */
