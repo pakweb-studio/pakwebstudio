@@ -1,7 +1,7 @@
 ---
 name: "New Year Offer"
-title: "New Year Offer: 30% OFF Website + Google Business Profile FREE"
-details: "Pehle Website Live Dekho, Paisay Baad Mein. Ye offer sirf website ke liye hai, mobile app ke liye nahi. Offer timing: 31 Dec 00:00 se shuru, 31 Dec 23:59 PKT par khatam."
+title: "New Year Offer: 30% OFF Website + FREE Google Business Profile"
+timing: "Valid: 31 Dec 2026, 12:00 AM - 11:59 PM PKT"
 active: true
 start: "2026-12-30"
 end: "2026-12-31"
