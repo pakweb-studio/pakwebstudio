@@ -78,7 +78,7 @@ function loadCollection(dir) {
     const { data, body } = parseFront(fs.readFileSync(path.join(d, f), 'utf8'));
     const slug = (data.slug && String(data.slug)) || f.replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-/, '');
     const dt = data.date ? new Date(data.date) : new Date();
-    return Object.assign({}, data, { slug, body, date: isNaN(dt) ? new Date() : dt });
+    return Object.assign({}, data, { slug, body, top, date: isNaN(dt) ? new Date() : dt });
   }).sort((a, b) => b.date - a.date);
 }
 const fmtDate = (d) => d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
@@ -123,7 +123,7 @@ const offers = loadCollection('offers').filter((o) => {
 });
 function offerHtml(o, big) {
   const msg = 'Assalam-o-Alaikum! I want this offer from PakWeb Studio: ' + o.title;
-  return '<div class="offer' + (big ? ' offer-big' : '') + '" data-start="' + esc(o.start || '') + '" data-end="' + esc(o.end || '') + '"><div><span class="offer-tag">Offer</span> <strong>' + esc(o.title) + '</strong>' + (o.details ? '<span class="offer-d"> — ' + esc(o.details) + '</span>' : '') + (o.end ? '<small> Valid till ' + esc(fmtDate(new Date(o.end))) + '.</small>' : '') + '</div><a class="btn btn-sm" href="' + WA(msg) + '" rel="noopener">Order Now</a></div>';
+  return '<div class="offer' + (big ? ' offer-big' : '') + '" data-start="' + esc(o.start || '') + '" data-end="' + esc(o.end || '') + '"><div><span class="offer-tag">' + esc(o.name || 'Offer') + '</span> <strong>' + esc(o.title) + '</strong>' + (o.details ? '<span class="offer-d"> — ' + esc(o.details) + '</span>' : '') + (o.end ? '<small> Valid till ' + esc(fmtDate(new Date(o.end))) + '.</small>' : '') + '</div><a class="btn btn-sm" href="' + WA(msg) + '" rel="noopener">Order Now</a></div>';
 }
 
 /* ---------- layout ---------- */
@@ -140,7 +140,7 @@ function layout(o) {
     + '<meta property="og:type" content="' + (o.og || 'website') + '"><meta property="og:site_name" content="{{site_name}}"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(o.desc) + '"><meta property="og:url" content="' + url + '"><meta property="og:image" content="' + img + '">'
     + '<meta name="twitter:card" content="summary_large_image">' + (o.noindex ? '<meta name="robots" content="noindex">' : '')
     + '<link rel="stylesheet" href="/style.css">' + ld + '</head><body>'
-    + '<a class="skip" href="#main">Skip to content</a>'
+    + '<a class="skip" href="#main">Skip to content</a>' + (o.top || '')
     + '<div class="strip"><a href="{{channel}}" rel="noopener">' + ICONS.chan + '<span>Join our WhatsApp Channel for website tips and offers</span><b>Join →</b></a></div>'
     + '<header class="hdr"><div class="wrap hdr-in"><a class="brand" href="/" aria-label="{{site_name}} home">' + LOGO + '<span>PakWeb <b>Studio</b></span></a>'
     + '<button class="burger" id="burger" aria-label="Menu" aria-expanded="false"><span></span><span></span><span></span></button>'
@@ -183,7 +183,7 @@ const gbpAside = () => '<aside class="svc-price"><small>Google Business Profile 
 function home() {
   const cards = [['biz', 'Business Website', 'Show your shop or company professionally online.', '/services/#business'], ['store', 'Online Store', 'Sell products and get orders on WhatsApp.', '/services/#store'], ['blog', 'Blog / News Site', 'Publish articles and grow with Google.', '/services/#blog'], ['tools', 'Tools Website', 'Useful online tools that bring visitors.', '/services/#tools'], ['school', 'School Website', 'Admissions, notices and contact in one place.', '/services/#business'], ['person', 'Portfolio / Personal Site', 'Your work and CV, always online.', '/services/#business']];
   const why = [['Live sample before you pay', 'See your website working online first. Pay the second half only when you are happy.'], ['Fixed price, told in advance', 'No hidden charges. The final price is agreed before work starts.'], ['50% advance, 50% on delivery', 'A fair, simple payment plan for both sides.'], ['Full support on WhatsApp', 'Talk to the person who builds your site, in Urdu or English.']];
-  const body = (offers.length ? '<div class="offers" id="offers">' + offers.map((o) => offerHtml(o)).join('') + '</div>' : '')
+  const top = (offers.length ? '<div class="offers" id="offers">' + offers.map((o) => offerHtml(o)).join('') + '</div>' : ''); const body = ''
     + '<section class="hero"><div class="wrap hero-in"><div><span class="eyebrow">آپ کی اپنی ویب سائٹ · Made to order</span><h1>{{hero_title}}</h1><p class="lead">{{hero_sub}}</p><div class="btn-row"><a class="btn" href="/pricing/">See Prices</a><a class="btn btn-wa" href="{{wa_link}}" rel="noopener">' + ICONS.wa + 'Order on WhatsApp</a></div><p class="hero-note">Domain included in the first year · Free fast hosting · 50% advance only</p></div>'
     + '<div class="mock" aria-hidden="true"><div class="mock-bar"><i></i><i></i><i></i><span>yourbusiness.com</span></div><div class="mock-body"><div class="m-h"></div><div class="m-p"></div><div class="m-p s"></div><div class="m-grid"><div></div><div></div><div></div></div><div class="m-btn"></div></div></div></div></section>'
     + '<section class="sample-band"><div class="wrap"><span>See our live work: <strong>ZipTools — 46 free online tools</strong> and <strong>Pak Infos — news, articles & daily rates</strong></span><a class="btn btn-sm btn-o" href="https://ziptools-6in.pages.dev/" rel="noopener">Visit ZipTools</a><a class="btn btn-sm btn-o" href="https://pakinfos.pages.dev/" rel="noopener">Visit Pak Infos</a></div></section>'
@@ -198,7 +198,7 @@ function home() {
   layout({
     path: '/', pri: '1.0', title: 'PakWeb Studio — Professional Website Banwayein | Websites for Pakistan Businesses',
     desc: 'PakWeb Studio makes business websites, online stores, blogs and tool websites in Pakistan. Domain included for the first year, fixed prices, order on WhatsApp.',
-    body,
+    body, top,
     ld: [{ '@context': 'https://schema.org', '@type': 'ProfessionalService', name: S.site_name, url: SITE + '/', description: S.hero_sub, areaServed: 'PK', email: S.email, telephone: S.whatsapp, priceRange: 'Rs ' + S.price_business + ' – Rs ' + S.price_store + '+', sameAs: [S.channel] }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'Is Your Shop on Google? Why Every Business in Pakistan Needs a Website — PakWeb Studio', description: 'Explainer video by PakWeb Studio: every customer searches Google first, and a business without a website loses customers. Business website Pakistan, website kaise banayein, website banwane ka kharcha, online store, blog website, tools website — professional websites made to order in Pakistan.', thumbnailUrl: [SITE + '/uploads/pakweb-studio-explainer-poster-en.jpg'], uploadDate: '2026-12-08', duration: 'PT1M24S', contentUrl: SITE + '/uploads/pakweb-studio-website-explainer-english.mp4', embedUrl: SITE + '/', inLanguage: 'en', publisher: { '@type': 'Organization', name: S.site_name, url: SITE + '/' } }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'How a Website Works — From a Google Search to Your First Order | PakWeb Studio', description: 'Detailed explainer video by PakWeb Studio: how a website works step by step — a customer searches Google, clicks your website, your domain and hosting deliver the pages, he checks services, prices and gallery, builds trust, and orders on WhatsApp. Your website works 24/7, even while you sleep. Domain and hosting explained, website kaise kaam karti hai, business website Pakistan, online store orders.', thumbnailUrl: [SITE + '/uploads/pakweb-how-it-works-poster.jpg'], uploadDate: '2026-12-08', duration: 'PT3M35S', contentUrl: SITE + '/uploads/pakweb-how-a-website-works.mp4', embedUrl: SITE + '/', inLanguage: 'en', publisher: { '@type': 'Organization', name: S.site_name, url: SITE + '/' } }, { '@context': 'https://schema.org', '@type': 'VideoObject', name: 'How to Order a Website — 4 Simple Steps | PakWeb Studio', description: 'How to order a website from PakWeb Studio, step by step with a live website preview: visit pakwebstudio.pages.dev, pick your package (business website, blog, tools website or online store — domain included for the first year), tap the WhatsApp order button and tell us about your business, pay 50% advance and work starts, see your website live, pay the rest — the website and domain are 100% yours. Website kaise banwayein, website banwane ka kharcha, order website online Pakistan, business website Pakistan.', thumbnailUrl: [SITE + '/uploads/pakweb-how-to-order-poster.jpg'], uploadDate: '2026-12-10', duration: 'PT1M10S', contentUrl: SITE + '/uploads/pakweb-how-to-order-a-website.mp4', embedUrl: SITE + '/', inLanguage: 'en', publisher: { '@type': 'Organization', name: S.site_name, url: SITE + '/' } }],
   });
 }
