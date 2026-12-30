@@ -139,7 +139,7 @@ function layout(o) {
     + '<link rel="canonical" href="' + url + '"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><meta name="theme-color" content="#12a150">'
     + '<meta property="og:type" content="' + (o.og || 'website') + '"><meta property="og:site_name" content="{{site_name}}"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="' + esc(o.desc) + '"><meta property="og:url" content="' + url + '"><meta property="og:image" content="' + img + '">'
     + '<meta name="twitter:card" content="summary_large_image">' + (o.noindex ? '<meta name="robots" content="noindex">' : '')
-    + '<link rel="stylesheet" href="/style.css">' + ld + '</head><body>'
+    + '<link rel="stylesheet" href="/style.css?v=20261231">' + ld + '</head><body>'
     + '<a class="skip" href="#main">Skip to content</a>' + (o.top || '')
     + '<div class="strip"><a href="{{channel}}" rel="noopener">' + ICONS.chan + '<span>Join our WhatsApp Channel for website tips and offers</span><b>Join →</b></a></div>'
     + '<header class="hdr"><div class="wrap hdr-in"><a class="brand" href="/" aria-label="{{site_name}} home">' + LOGO + '<span>PakWeb <b>Studio</b></span></a>'
@@ -153,7 +153,7 @@ function layout(o) {
     + '<div><h4>Contact</h4><a href="{{wa_link}}" rel="noopener">WhatsApp: {{whatsapp}}</a><a href="mailto:{{email}}">{{email}}</a><a class="chan-link" href="{{channel}}" rel="noopener">' + ICONS.chan + 'Join our WhatsApp Channel</a><a href="{{facebook}}" target="_blank" rel="noopener">Facebook Page</a><a href="{{youtube}}" target="_blank" rel="noopener">YouTube</a></div></div>'
     + '<div class="ftr-bot"><span>© {{year}} {{site_name}}. All rights reserved.</span><span>Made in Pakistan 🇵🇰</span></div></div></footer>'
     + '<a class="wa-float" href="{{wa_link}}" rel="noopener" aria-label="Chat on WhatsApp">' + ICONS.wa + '</a>'
-    + '<script src="/app.js" defer></script></body></html>';
+    + '<script src="/app.js?v=20261231" defer></script></body></html>';
   const full = fill(html);
   const file = o.path === '/' ? 'index.html' : o.path.replace(/^\/|\/$/g, '') + '/index.html';
   const dest = path.join(OUT, file);
@@ -333,8 +333,8 @@ collectionPages(guides, '/guides/', 'Guides');
 collectionPages(facts, '/facts/', 'Facts');
 copyDir(path.join(ROOT, 'static'), OUT);
 copyDir(path.join(ROOT, 'admin'), path.join(OUT, 'admin'));
-fs.writeFileSync(path.join(OUT, '404.html'), fill('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found | {{site_name}}</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/style.css"></head><body><main class="wrap narrow center" style="padding:90px 16px"><h1>Page not found</h1><p class="lead">This page does not exist.</p><p><a class="btn" href="/">Go to Home</a></p></main></body></html>'));
+fs.writeFileSync(path.join(OUT, '404.html'), fill('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page not found | {{site_name}}</title><meta name="robots" content="noindex"><link rel="stylesheet" href="/style.css?v=20261231"></head><body><main class="wrap narrow center" style="padding:90px 16px"><h1>Page not found</h1><p class="lead">This page does not exist.</p><p><a class="btn" href="/">Go to Home</a></p></main></body></html>'));
 fs.writeFileSync(path.join(OUT, 'robots.txt'), 'User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: ' + SITE + '/sitemap.xml\n');
 fs.writeFileSync(path.join(OUT, 'sitemap.xml'), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + pages.map((p) => '  <url><loc>' + SITE + p.path + '</loc><lastmod>' + p.date + '</lastmod><priority>' + p.pri + '</priority></url>').join('\n') + '\n</urlset>\n');
-fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n\n/style.css\n  Cache-Control: public, max-age=3600\n/app.js\n  Cache-Control: public, max-age=3600\n/admin/*\n  X-Robots-Tag: noindex\n');
+fs.writeFileSync(path.join(OUT, '_headers'), '/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: SAMEORIGIN\n  Referrer-Policy: strict-origin-when-cross-origin\n  Permissions-Policy: camera=(), microphone=(), geolocation=()\n\n/style.css\n  Cache-Control: public, max-age=3600\n/app.js?v=20261231?v=20261231\n  Cache-Control: public, max-age=3600\n/admin/*\n  X-Robots-Tag: noindex\n');
 console.log('PakWeb Studio built: ' + pages.length + ' pages (' + blog.length + ' blog, ' + guides.length + ' guides, ' + facts.length + ' facts, ' + offers.length + ' active offers)');
