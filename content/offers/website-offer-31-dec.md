@@ -1,9 +1,18 @@
 ---
 name: "New Year Offer"
-title: "New Year Offer: 30% OFF Website + FREE Google Business Profile"
-timing: "Valid: 31 Dec 2026, 12:00 AM - 11:59 PM PKT"
+title: "New Year Offer: 50% OFF Website + FREE Google Business Profile"
+timing: "Valid until: 1 Jan 2027, 11:59 PM PKT"
 active: true
 start: "2026-12-30"
-end: "2026-12-31"
-countdown_end: "2026-12-31T23:59:00+05:00"
+end: "2027-01-01"
+countdown_end: "2027-01-01T23:59:00+05:00"
 ---
+
+
+
+
+
+
+
+
+
