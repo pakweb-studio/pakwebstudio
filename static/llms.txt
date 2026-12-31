@@ -1,0 +1,21 @@
+# PakWeb Studio
+
+> PakWeb Studio builds websites, online stores, Google Business Profiles, and mobile apps for businesses.
+
+## Services
+
+- Website design
+- Online store
+- Google Business Profile setup
+- Mobile app
+
+## Main pages
+
+- [Home](https://pakwebstudio.pages.dev/): PakWeb Studio homepage
+- [Services](https://pakwebstudio.pages.dev/services/): Services offered by PakWeb Studio
+- [Pricing](https://pakwebstudio.pages.dev/pricing/): Pricing for PakWeb Studio services
+- [Contact](https://pakwebstudio.pages.dev/contact/): Contact PakWeb Studio
+
+## Contact
+
+- WhatsApp: 0303-8011826
