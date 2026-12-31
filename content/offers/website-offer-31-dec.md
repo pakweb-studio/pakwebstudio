@@ -1,6 +1,6 @@
 ---
 name: "New Year Offer"
-title: "New Year Offer: 70% OFF Website + FREE Google Business Profile"
+title: "New Year Offer: 50% OFF Website + FREE Google Business Profile"
 timing: "Valid until: 1 Jan 2027, 11:59 PM PKT"
 active: true
 start: "2026-12-30"
